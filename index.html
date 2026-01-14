@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photobooth</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #f3accb, #b1d7f3);
+      font-family: 'Poppins', sans-serif;
+    }
+
+    video, canvas {
+      width: 75vw;
+      max-width: 900px;
+      height: 80vh;
+      max-height: 520px;
+      object-fit: cover;
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      background: black;
+    }
+
+    canvas { display: none; }
+
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      gap: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .permission { background: #ff8cc6; color: white; margin-bottom: 16px; }
+    .snap { background: #ff6b9c; color: white; }
+    .frame { background: #74c0fc; color: white; }
+    .upload { background: #845ef7; color: white; }
+    .download { background: #69db7c; color: white; }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <button class="permission" id="permissionBtn">🎀 Allow Camera</button>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <div class="controls">
+    <button class="snap" id="snapBtn">📸 Snap</button>
+    <button class="frame" id="frameBtn">🖼 Change Frame</button>
+    <button class="upload" id="uploadBtn">⬆️ Upload Frame</button>
+    <button class="download" id="downloadBtn">⬇️ Download</button>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const permissionBtn = document.getElementById('permissionBtn');
+      const snapBtn = document.getElementById('snapBtn');
+      const frameBtn = document.getElementById('frameBtn');
+      const uploadBtn = document.getElementById('uploadBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      const frames = ['#ff9acb', '#74c0fc', '#69db7c', '#ffd43b'];
+      let currentFrame = 0;
+      let streamStarted = false;
+      let uploadedFrame = null;
+
+      // hidden file input for frame upload
+      const frameInput = document.createElement('input');
+      frameInput.type = 'file';
+      frameInput.accept = 'image/png';
+      frameInput.style.display = 'none';
+      document.body.appendChild(frameInput);
+
+      permissionBtn.onclick = () => {
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+          .then(stream => {
+            video.srcObject = stream;
+            streamStarted = true;
+            permissionBtn.classList.add('hidden');
+          })
+          .catch(() => alert('Camera permission denied 😢'));
+      };
+
+      snapBtn.onclick = () => {
+        if (!streamStarted) return alert('Please allow camera first 💕');
+        canvas.style.display = 'block';
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        drawFrame();
+      };
+
+      frameBtn.onclick = () => {
+        currentFrame = (currentFrame + 1) % frames.length;
+        uploadedFrame = null; // switch back to color frames
+        if (canvas.style.display === 'block') drawFrame();
+      };
+
+      uploadBtn.onclick = () => frameInput.click();
+
+      frameInput.addEventListener('change', () => {
+        const file = frameInput.files[0];
+        if (!file) return;
+
+        const img = new Image();
+        img.onload = () => {
+          uploadedFrame = img;
+          if (canvas.style.display === 'block') drawFrame();
+        };
+        img.src = URL.createObjectURL(file);
+      });
+
+      downloadBtn.onclick = () => {
+        if (canvas.style.display === 'none') return;
+        const link = document.createElement('a');
+        link.download = 'photobooth.png';
+        link.href = canvas.toDataURL();
+        link.click();
+      };
+
+      function drawFrame() {
+        if (uploadedFrame) {
+          ctx.drawImage(uploadedFrame, 0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.lineWidth = 30;
+          ctx.strokeStyle = frames[currentFrame];
+          ctx.strokeRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+    });
+  </script>
+
+</body>
+</html>
+
